@@ -146,6 +146,6 @@ strength = { lightest = 0.25, strongest = 0.75 }
 # Recovery ramdisk source is the last official K60 build. The OS4.0.6.0
 # port supplies the running kernel, vendor_boot and mounted system services;
 # its bundled recovery.img is TWRP and cannot serve as a stock base.
-version = "OS3.0.8.0.VMNCNXM"
-package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS3.0.8.0.VMNCNXM/mondrian-ota_full-OS3.0.8.0.VMNCNXM-user-15.0-3fb07519a6.zip"
-recovery = "38c7a26bdbb9647372552156ee62f2ae79971184e7623dcb37190bb90b73e230"
+version = "OS2.0.6.0.VMNEUXM"
+package = "https://bigota.d.miui.com/OS2.0.6.0.VMNEUXM/mondrian_eea_global-ota_full-OS2.0.6.0.VMNEUXM-user-15.0-c74dab42b3.zip"
+recovery = "19493b0e9b5cadbceda76ac602b62117070bf2eb52bc3b3a4e39d7744b48dcc5"
