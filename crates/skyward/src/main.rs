@@ -553,43 +553,29 @@ fn bring_up(cfg: &DeviceConfig, slot: skyward_vab::Slot, found: Result<keys::Fou
         let handed = hand_over(&cfg.owners)?;
         skyward_sys::kmsg(&format!("{handed} of the phone's own files handed to the accounts its init gives them"))?;
     }
-    // What the phone describes is known wherever its partitions could be
-    // read at all; what they say of its keys may still not be.
-    let (described, found) = match found {
-        Ok(found) => (found.described, found.steps),
-        Err(e) => (Vec::new(), Err(e)),
-    };
-    // What either service directory has to know of, it has to know before
-    // anything registers with it, so both are told of the configuration's
-    // programs and of those that use the phone's keys together.
-    let key_programs = found.as_deref().map(keys::programs).unwrap_or_default();
-    let programs = || services.iter().map(|p| &p.service).chain(&key_programs);
-    let hardware: Vec<String> = programs().filter_map(|s| s.ready_hardware_service.clone()).collect();
+    let mut hardware: Vec<String> = services
+        .iter()
+        .flat_map(|s| s.ready_hardware_service.iter().chain(s.registers.iter().filter(|r| r.contains('@'))).cloned())
+        .collect();
+    hardware.extend(cfg.wlan.iter().filter(|w| w.service.contains('@')).map(|w| w.service.clone()));
     if !hardware.is_empty() {
         secure::prepare_hardware_directory(&hardware)?;
         skyward_sys::kmsg("the directory for the phone's hardware services can run")?;
     }
-    // A program that registers with the service directory needs the
-    // directory to know the phone describes what it registers, and so does
-    // the secure element service where the recovery serves it. The WLAN's
-    // supplicant registers whenever the WLAN is turned on, and the
-    // directory can no longer start again by then: the key service
-    // registers with it below, and nothing would register that again.
-    let mut registering: Vec<String> = programs().flat_map(|s| s.ready_service.iter().chain(&s.registers).cloned()).collect();
-    if found.as_deref().is_ok_and(keys::serves_elements) {
-        registering.push(skyward_omapi::SERVICE.to_string());
-    }
-    registering.extend(cfg.wlan.iter().map(|w| w.service.clone()));
-    // A program may register more than the recovery waits for, as the
-    // WLAN's supplicant registers its maker's own service beside
-    // Android's, and ends where the directory turns one of them away. So
-    // the directory is told of all the phone describes, as the phone's
-    // own is.
-    let mut told = registering.clone();
-    told.extend(described.into_iter().filter(|name| !registering.contains(name)));
-    if !told.is_empty() {
-        secure::publish_descriptions(&told)?;
-        skyward_sys::kmsg(&format!("the service directory is told of {} of the phone's own services", told.len()))?;
+    // Only a program that has to register with the service directory needs
+    // the directory to know the phone describes it. The WLAN's supplicant
+    // registers whenever the WLAN is turned on, and the directory can no
+    // longer start again by then: the key service registers with it below,
+    // and nothing would register that again.
+    let mut registering: Vec<String> = services
+        .iter()
+        .flat_map(|s| s.ready_service.iter().chain(s.registers.iter().filter(|r| !r.contains('@'))).cloned())
+        .collect();
+    registering.extend(cfg.wlan.iter().filter(|w| !w.service.contains('@')).map(|w| w.service.clone()));
+    let files: Vec<String> = services.iter().filter_map(|s| s.description.clone()).collect();
+    if !registering.is_empty() || !files.is_empty() {
+        let described = secure::publish_descriptions(&registering, &files)?;
+        skyward_sys::kmsg(&format!("{described} of the phone's own service descriptions published"))?;
     }
     let libraries = secure::libraries()?;
     if let Some(dir) = &libraries {
