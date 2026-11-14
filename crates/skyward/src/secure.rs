@@ -127,6 +127,10 @@ pub fn prepare_hardware_directory(wanted: &[String]) -> Result<()> {
         }
     }
     let driver = Path::new(HARDWARE_DRIVER);
+    if !driver.exists() {
+        std::os::unix::fs::symlink(HARDWARE_DRIVER_NODE, driver)
+            .with_context(|| format!("point {HARDWARE_DRIVER} at {HARDWARE_DRIVER_NODE}"))?;
+    }
     // The system's own init opens the driver to every program, as it does
     // /dev/binder; a recovery's, which uses none of it, leaves it root's
     // alone, and the directory and the services that register with it run
@@ -273,17 +277,11 @@ pub fn publish_descriptions(wanted: &[String]) -> Result<()> {
             break;
         }
     }
-    for file in files {
-        let from = Path::new(file);
-        take(from, &fs::read_to_string(from).with_context(|| format!("read {file}"))?)?;
-    }
-    let rewritten = say_framework(into)?;
-    if (copied > 0 || rewritten > 0) && Path::new(DIRECTORY_PROGRAM).exists() {
-        // The directory reads the descriptions once and keeps to them, so
-        // it has to start again to see these. It comes back knowing nothing
-        // of what had registered with it, and nothing registers again by
-        // itself, so init starts each of those services again, as the
-        // installed system's init does whenever its directory restarts.
+    if unknown || rewritten > 0 {
+        // It comes back knowing nothing of what had registered with it,
+        // and nothing registers again by itself, so init starts each of
+        // those services again, as the installed system's init does
+        // whenever its directory restarts.
         let registered = registered()?;
         let was = crate::services::running(DIRECTORY_PROGRAM);
         skyward_sys::set_prop("ctl.restart", DIRECTORY_SERVICE).context("have the service directory start again")?;
